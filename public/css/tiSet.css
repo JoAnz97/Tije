@@ -1,0 +1,70 @@
+.tiset-table { width: min(1100px, calc(100% - 2rem)); margin: 0 auto; padding: 1.2rem 0 3rem; }
+.tiset-head { margin-bottom: 1rem; }
+.tiset-board { position: relative; display: grid; gap: 0.7rem; padding-right: 4.8rem; }
+.tiset-band {
+  background: #d7dde8;
+  color: #1b2433;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.tiset-band.is-me { background: #e8d7b8; }
+.tiset-band.is-down { opacity: 0.62; }
+.tiset-band header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0.55rem 0.9rem 0.2rem;
+}
+.tiset-band h2 { font-size: 1.15rem; text-decoration: underline; text-underline-offset: 0.18em; }
+.tiset-band h2 em { font-style: normal; font-weight: 500; }
+.tiset-total, .tiset-round { text-align: right; margin: 0; }
+.tiset-total span, .tiset-round span { display: block; font-size: 0.78rem; color: #5c6573; }
+.tiset-total strong { font-size: 1.45rem; }
+.tiset-row { display: flex; justify-content: space-between; gap: 1rem; padding: 0.4rem 0.9rem 0.8rem; }
+.tiset-mods { display: flex; gap: 0.35rem; margin-bottom: 0.3rem; }
+.tiset-nums { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.tiset-card {
+  width: 3.4rem;
+  min-height: 4.4rem;
+  border: 2px solid #2c3a78;
+  border-radius: 8px;
+  background: #f4efe2;
+  display: grid;
+  place-items: center;
+  padding: 0.2rem;
+}
+.tiset-card strong { font-size: 1.35rem; line-height: 1; }
+.tiset-card small { font-size: 0.55rem; letter-spacing: 0.06em; }
+.tiset-card.is-mod { background: #c9a24a; color: #1b1408; }
+.tiset-card.is-action { background: #3d4c8a; color: #f4efe2; }
+.tiset-round strong { display: block; }
+.tiset-deck {
+  position: absolute;
+  right: 0.4rem;
+  top: 42%;
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  pointer-events: none;
+}
+.tiset-pile {
+  width: 3.2rem;
+  height: 4.2rem;
+  border-radius: 8px;
+  background:
+    repeating-linear-gradient(90deg, #2a3a7a 0 4px, #3d4c8a 4px 8px);
+  box-shadow: 6px 4px 0 #1b2433, 10px 8px 0 #c9a24a;
+}
+.tiset-mini-row { display: flex; flex-wrap: wrap; gap: 0.3rem; min-height: 1.8rem; }
+.tiset-mini {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.2rem 0.45rem;
+  background: var(--bg-2);
+}
+.solo-split { display: grid; gap: 0.6rem; }
+.solo-split .tiset-table { width: min(720px, calc(100% - 1.5rem)); padding-bottom: 0; }
+
+body.mode-tv .tiset-band h2 { font-size: 1.8rem; }
+body.mode-tv .tiset-total strong { font-size: 2.2rem; }
+body.mode-tv .tiset-card { width: 4.2rem; min-height: 5.4rem; }

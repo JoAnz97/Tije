@@ -1,0 +1,52 @@
+body.mode-tv {
+  background:
+    radial-gradient(70vw 40vh at 50% 0%, rgba(228, 194, 122, 0.14), transparent 70%),
+    #070b16;
+}
+
+body.mode-tv .safe-frame {
+  min-height: 100vh;
+  padding: 8vh 8vw;
+}
+
+body.mode-tv h1 { font-size: 4.5rem; }
+
+body.mode-tv .room-code {
+  font-family: var(--mono);
+  font-size: 7rem;
+  letter-spacing: 0.18em;
+  margin: 0;
+}
+
+body.mode-tv .join-url {
+  font-family: var(--mono);
+  font-size: 1.4rem;
+  color: var(--gold);
+}
+
+body.mode-tv .lobby-tv {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  gap: 4vw;
+  align-items: center;
+}
+
+body.mode-tv .qr {
+  width: min(32vh, 320px);
+  height: auto;
+  background: #F4F1EA;
+  border-radius: 12px;
+}
+
+body.mode-tv .people li { font-size: 1.6rem; }
+body.mode-tv .avatar { width: 3.4rem; height: 3.4rem; font-size: 1.1rem; }
+body.mode-tv .narration { font-size: 2.4rem; max-width: 46ch; }
+body.mode-tv .tv-players {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 0.6rem 1.4rem;
+  margin-top: 1.5rem;
+}
+body.mode-tv .tv-players li { font-size: 1.5rem; }
+body.mode-tv .progress, body.mode-tv .deaths { font-size: 1.4rem; color: var(--gold); }
+body.mode-tv .cta, body.mode-tv .text-btn { font-size: 1.3rem; }
