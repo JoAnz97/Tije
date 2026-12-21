@@ -3,16 +3,18 @@ import { catalogFor, getGameClass, getManifest } from "./catalog.js";
 import {
   IN_GAME_EMPTY_MS,
   JANITOR_MS,
+  clientIp,
   hostJoinBase,
   LOBBY_EMPTY_MS,
   MAX_PLAYERS,
+  MAX_ROOMS,
   ROOM_MAX_AGE_MS,
   VIP_FAILOVER_MS,
   log
 } from "./config.js";
 import { PlatformError } from "./errors.js";
 import { emitGame, emitPlatform, socketName } from "./broadcast.js";
-import { pruneJoinLimits, assertJoinAllowed } from "./rateLimit.js";
+import { pruneRateLimits, assertJoinAllowed, assertCreateAllowed } from "./rateLimit.js";
 import { generateRoomCode, normalizeCode } from "./roomCode.js";
 
 const BOT_NAMES = [
@@ -47,6 +49,10 @@ export class RoomManager {
       ? this.displayIndex.get(actor.id)
       : this.playerIndex.get(actor.id);
     return code ? this.rooms.get(code) || null : null;
+  }
+
+  playerByToken(room, token) {
+    return room.players.find((player) => player.token === token) || null;
   }
 
   broadcast(room) {
@@ -100,6 +106,8 @@ export class RoomManager {
       this.broadcast(room);
       return room;
     }
+    assertCreateAllowed(clientIp(socket), this.now());
+    if (this.rooms.size >= MAX_ROOMS) throw new PlatformError("ROOM_CAP");
     const roomCode = generateRoomCode(this.rooms);
     const now = this.now();
     const room = {
@@ -123,6 +131,7 @@ export class RoomManager {
       const soloId = crypto.randomUUID();
       room.players.push({
         id: soloId,
+        token: null,
         name: "Vous",
         avatar: "fox",
         isBot: false,
@@ -134,7 +143,6 @@ export class RoomManager {
         disconnectedAt: null
       });
       room.vipPlayerId = soloId;
-      this.playerIndex.set(soloId, roomCode);
     }
     socket.join(this.socketRoom(room));
     log("info", "room created", { roomCode });
@@ -174,7 +182,7 @@ export class RoomManager {
     }
     const code = this.playerIndex.get(actor.id);
     const room = code ? this.rooms.get(code) : null;
-    const player = room?.players.find((item) => item.id === actor.id);
+    const player = room ? this.playerByToken(room, actor.id) : null;
     if (!room || !player) return;
     if (player.isBot) this.restoreHuman(room, player);
     player.socketId = socket.id;
@@ -187,8 +195,8 @@ export class RoomManager {
     this.broadcast(room);
   }
 
-  joinPlayer(playerId, socket, { roomCode, name, avatar }) {
-    assertJoinAllowed(socket.handshake.address, this.now());
+  joinPlayer(token, socket, { roomCode, name, avatar }) {
+    assertJoinAllowed(clientIp(socket), this.now());
     const cleanName = normalizeName(name);
     const cleanAvatar = normalizeAvatar(avatar);
     const code = normalizeCode(roomCode);
@@ -198,17 +206,18 @@ export class RoomManager {
       throw new PlatformError("BAD_STATUS", "Cette salle est en solo.");
     }
 
-    const currentCode = this.playerIndex.get(playerId);
+    const currentCode = this.playerIndex.get(token);
     if (currentCode && currentCode !== room.roomCode) {
       const other = this.rooms.get(currentCode);
       if (other?.status === "IN_GAME") throw new PlatformError("ALREADY_IN_GAME");
       if (other) {
-        this.removePlayer(other, playerId);
+        const leaving = this.playerByToken(other, token);
+        if (leaving) this.removePlayer(other, leaving.id);
         this.broadcast(other);
       }
     }
 
-    const existing = room.players.find((player) => player.id === playerId);
+    const existing = this.playerByToken(room, token);
     if (existing) {
       if (existing.isBot) this.restoreHuman(room, existing);
       if (room.status !== "IN_GAME") {
@@ -222,7 +231,7 @@ export class RoomManager {
       socket.join(this.socketRoom(room));
       if (room.game) room.game.setConnected(existing.id, true);
       if (!room.vipPlayerId) room.vipPlayerId = existing.id;
-      this.playerIndex.set(playerId, room.roomCode);
+      this.playerIndex.set(token, room.roomCode);
       this.touchHumans(room);
       this.broadcast(room);
       return;
@@ -238,7 +247,8 @@ export class RoomManager {
     }
     const now = this.now();
     const player = {
-      id: playerId,
+      id: crypto.randomUUID(),
+      token,
       name: cleanName,
       avatar: cleanAvatar,
       isBot: false,
@@ -250,7 +260,7 @@ export class RoomManager {
       disconnectedAt: null
     };
     room.players.push(player);
-    this.playerIndex.set(playerId, room.roomCode);
+    this.playerIndex.set(token, room.roomCode);
     socket.join(this.socketRoom(room));
     if (!room.vipPlayerId) room.vipPlayerId = player.id;
     this.touchHumans(room);
@@ -275,7 +285,7 @@ export class RoomManager {
       return;
     }
     const room = this.roomFor(actor);
-    const player = room?.players.find((item) => item.id === actor.id);
+    const player = room ? this.playerByToken(room, actor.id) : null;
     if (!room || !player || player.socketId !== socket.id || player.isBot) return;
     player.connected = false;
     player.disconnectedAt = this.now();
@@ -286,7 +296,7 @@ export class RoomManager {
 
   selectGame(actor, roomCode, gameId) {
     const room = this.requireActionRoom(actor, roomCode);
-    this.assertHost(actor, room);
+    this.assertVip(actor, room);
     if (room.status !== "LOBBY" && room.status !== "POST_GAME") {
       throw new PlatformError("BAD_STATUS");
     }
@@ -363,12 +373,12 @@ export class RoomManager {
         if (!room.displaySocketId || !room.game) return;
         this.io.sockets.sockets.get(room.displaySocketId)?.emit("game:tv_state", room.game.getPublicState());
       },
-      emitControllerState: (playerId) => {
-        const player = room.players.find((item) => item.id === playerId);
+      emitControllerState: (publicId) => {
+        const player = room.players.find((item) => item.id === publicId);
         if (!player?.socketId || player.isBot || !room.game) return;
         this.io.sockets.sockets.get(player.socketId)?.emit(
           "game:controller_state",
-          room.game.getPrivateState(playerId)
+          room.game.getPrivateState(publicId)
         );
       },
       emitAllControllers: () => emitGame(this.io, room, { controllersOnly: true }),
@@ -396,6 +406,7 @@ export class RoomManager {
     const now = this.now();
     room.players.push({
       id: `bot-${room.botSeq}`,
+      token: null,
       name: `Bot ${label}`,
       avatar: AVATARS[(room.botSeq - 1) % AVATARS.length],
       isBot: true,
@@ -469,7 +480,7 @@ export class RoomManager {
 
   returnLobby(actor, roomCode) {
     const room = this.requireActionRoom(actor, roomCode);
-    this.assertHost(actor, room);
+    this.assertVip(actor, room);
     room.game?.destroy();
     room.game = null;
     room.activeGameId = null;
@@ -481,16 +492,17 @@ export class RoomManager {
   handleGameAction(actor, roomCode, actionType, payload) {
     const room = this.requireActionRoom(actor, roomCode);
     if (room.status !== "IN_GAME" || !room.game) throw new PlatformError("BAD_STATUS");
-    let playerId = actor.id;
+    let publicId = null;
     if (actor.role === "DISPLAY") {
       if (room.displayMode !== "SINGLE_SCREEN") throw new PlatformError("FORBIDDEN_ROLE");
       const human = room.players.find((player) => !player.isBot);
       if (!human) throw new PlatformError("FORBIDDEN_ROLE");
-      playerId = human.id;
-    } else if (actor.role !== "PLAYER") {
-      throw new PlatformError("FORBIDDEN_ROLE");
+      publicId = human.id;
+    } else if (actor.role === "PLAYER") {
+      publicId = this.playerByToken(room, actor.id)?.id || null;
     }
-    room.game.handleAction(playerId, actionType, payload || {});
+    if (!publicId) throw new PlatformError("FORBIDDEN_ROLE");
+    room.game.handleAction(publicId, actionType, payload || {});
   }
 
   restoreHuman(room, player) {
@@ -505,7 +517,7 @@ export class RoomManager {
     const index = room.players.findIndex((player) => player.id === playerId);
     if (index < 0) return;
     const [removed] = room.players.splice(index, 1);
-    this.playerIndex.delete(playerId);
+    if (removed.token) this.playerIndex.delete(removed.token);
     if (removed.socketId) {
       this.io.sockets.sockets.get(removed.socketId)?.leave(this.socketRoom(room));
     }
@@ -526,15 +538,11 @@ export class RoomManager {
 
   assertVip(actor, room) {
     if (actor.role === "DISPLAY" && room.displayMode === "SINGLE_SCREEN" && room.displayId === actor.id) return;
-    if (actor.role === "PLAYER" && room.vipPlayerId === actor.id) return;
+    if (actor.role === "PLAYER") {
+      const me = this.playerByToken(room, actor.id);
+      if (me && me.id === room.vipPlayerId) return;
+    }
     throw new PlatformError("NOT_VIP");
-  }
-
-  assertHost(actor, room) {
-    if (actor.role === "DISPLAY" && room.displayId === actor.id) return;
-    if (actor.role === "PLAYER" && room.vipPlayerId === actor.id) return;
-    if (actor.role === "PLAYER") throw new PlatformError("NOT_VIP");
-    throw new PlatformError("FORBIDDEN_ROLE");
   }
 
   capacity(room) {
@@ -556,7 +564,7 @@ export class RoomManager {
 
   tick() {
     const now = this.now();
-    pruneJoinLimits(now);
+    pruneRateLimits(now);
     for (const room of [...this.rooms.values()]) {
       if (!this.rooms.has(room.roomCode)) continue;
       if (this.expire(room, now)) continue;
@@ -604,7 +612,9 @@ export class RoomManager {
       code: "ROOM_NOT_FOUND",
       message: "La salle a été fermée."
     });
-    for (const player of room.players) this.playerIndex.delete(player.id);
+    for (const player of room.players) {
+      if (player.token) this.playerIndex.delete(player.token);
+    }
     this.displayIndex.delete(room.displayId);
     this.rooms.delete(room.roomCode);
     for (const socket of this.io.sockets.sockets.values()) {

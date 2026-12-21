@@ -47,30 +47,36 @@ export function renderTv(platform, state) {
     const info = meta.get(player.id);
     const role = player.revealedRole ? ROLE_LABEL[player.revealedRole] || player.revealedRole : "";
     return `
-      <li class="${player.alive ? "is-alive" : "is-dead"}">
+      <li data-id="${esc(player.id)}" data-alive="${player.alive ? "1" : "0"}" class="${player.alive ? "is-alive" : "is-dead"}">
         ${avatarChip(player.avatar)}
         <span>
           <strong>${esc(player.name)}</strong>
-          <small>${player.alive ? (info?.isBot ? "bot" : "en vie") : esc(role)}</small>
+          <small>${player.alive ? "en vie" : esc(role)}</small>
         </span>
-        ${player.votesReceived ? `<em>${player.votesReceived}</em>` : ""}
+        ${player.votesReceived ? `<em class="vote-count" data-id="vote-${esc(player.id)}">${player.votesReceived}</em>` : ""}
       </li>
     `;
   }).join("");
-  const deaths = (state.lastNightDeaths || []).map((death) => `<li>${esc(death.name)} — ${esc(ROLE_LABEL[death.role] || death.role)}</li>`).join("");
+  const deaths = (state.lastNightDeaths || []).map((death) => `
+    <li data-id="death-${esc(death.id)}">${esc(death.name)} — ${esc(ROLE_LABEL[death.role] || death.role)}</li>
+  `).join("");
   const winner = state.winner ? CAMP[state.winner] || state.winner : "";
+  const narration = state.narrationText || "";
   return `
-    <main class="safe-frame tv-game">
+    <main class="safe-frame tv-game" data-phase="${esc(state.phase)}">
+      <div class="sky" data-phase="${esc(state.phase)}" aria-hidden="true"><div class="moon"></div></div>
       <header class="tv-head">
         <p class="eyebrow">Jour ${state.dayNumber} · ${esc(PHASE[state.phase] || state.phase)}</p>
         <h1>${state.phase === "GAME_OVER" ? esc(winner) : "Pleine Lune"}</h1>
-        ${state.phase === "GAME_OVER" ? "" : timer(state)}
+        ${state.phase === "GAME_OVER" || !state.timer?.totalSec ? "" : timer(state)}
       </header>
-      <p class="narration">${esc(state.narrationText)}</p>
+      <p class="narration" data-narration="${esc(narration)}"></p>
       ${state.progress?.label ? `<p class="progress">${esc(state.progress.label)}</p>` : ""}
-      ${deaths ? `<ul class="deaths">${deaths}</ul>` : ""}
+      ${deaths && ["DAWN_REVEAL", "VOTE_RESULT", "VENGEUR_REVENGE", "GAME_OVER"].includes(state.phase) ? `<ul class="deaths">${deaths}</ul>` : ""}
       <ul class="tv-players">${cards}</ul>
-      <button type="button" class="text-btn" data-action="return-lobby">${state.phase === "GAME_OVER" ? "Retour au salon" : "Interrompre la partie"}</button>
+      ${state.phase === "GAME_OVER" || platform?.status === "POST_GAME"
+        ? `<button type="button" class="cta return-btn" data-action="return-lobby">Retour au salon</button>`
+        : ""}
     </main>
   `;
 }

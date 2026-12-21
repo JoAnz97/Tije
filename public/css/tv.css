@@ -1,52 +1,196 @@
 body.mode-tv {
   background:
-    radial-gradient(70vw 40vh at 50% 0%, rgba(228, 194, 122, 0.14), transparent 70%),
-    #070b16;
+    radial-gradient(70vw 40vh at 50% 0%, rgba(240, 199, 94, 0.14), transparent 70%),
+    var(--sky, #070b16);
+}
+
+body.theme-tiset.mode-tv {
+  background:
+    radial-gradient(70vw 40vh at 50% 0%, rgba(78, 207, 140, 0.12), transparent 70%),
+    var(--sky);
+}
+
+.tv-game { position: relative; z-index: 1; }
+
+.sky {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  transition: background 800ms ease;
+  background: radial-gradient(70vw 50vh at 50% 0%, rgba(228, 194, 122, 0.12), transparent 65%), #0c1224;
+}
+
+.sky[data-phase^="NIGHT"],
+.sky[data-phase="ROLE_REVEAL"] {
+  background: radial-gradient(55vw 40vh at 80% 8%, rgba(244, 239, 226, 0.12), transparent 55%), #050814;
+}
+
+.sky[data-phase="DAWN_REVEAL"],
+.sky[data-phase="VENGEUR_REVENGE"] {
+  background: radial-gradient(80vw 50vh at 50% 100%, rgba(212, 83, 60, 0.22), transparent 60%), #1a120c;
+}
+
+.sky[data-phase^="DAY"],
+.sky[data-phase="VOTE_RESULT"] {
+  background: radial-gradient(70vw 45vh at 50% 0%, rgba(228, 194, 122, 0.2), transparent 65%), #12182c;
+}
+
+.sky[data-phase="GAME_OVER"] {
+  background: radial-gradient(70vw 50vh at 50% 20%, rgba(228, 194, 122, 0.28), transparent 60%), #0b1020;
+}
+
+.moon {
+  position: absolute;
+  top: 5vh;
+  right: 6vw;
+  width: 8vh;
+  height: 8vh;
+  border-radius: 50%;
+  background: #f4efe2;
+  box-shadow: 0 0 48px rgba(244, 239, 226, 0.35);
+  transition: transform 800ms ease, opacity 800ms ease;
+}
+
+.sky[data-phase^="NIGHT"] .moon,
+.sky[data-phase="ROLE_REVEAL"] .moon {
+  transform: scale(1.28);
+}
+
+.sky[data-phase="DAWN_REVEAL"] .moon,
+.sky[data-phase="VENGEUR_REVENGE"] .moon {
+  transform: scale(0.85);
+  opacity: 0.7;
+}
+
+.sky[data-phase^="DAY"] .moon,
+.sky[data-phase="VOTE_RESULT"] .moon,
+.sky[data-phase="GAME_OVER"] .moon {
+  transform: scale(0.55);
+  opacity: 0.32;
 }
 
 body.mode-tv .safe-frame {
   min-height: 100vh;
-  padding: 8vh 8vw;
+  max-height: 100vh;
+  overflow: hidden;
+  padding: 4vh 4vw 3vh;
 }
 
-body.mode-tv h1 { font-size: 4.5rem; }
+body.mode-tv h1 { font-size: clamp(1.8rem, 4.2vh, 3rem); }
 
 body.mode-tv .room-code {
   font-family: var(--mono);
-  font-size: 7rem;
+  font-size: clamp(3.4rem, 9vh, 6.2rem);
   letter-spacing: 0.18em;
   margin: 0;
+  text-transform: none;
 }
 
 body.mode-tv .join-url {
   font-family: var(--mono);
-  font-size: 1.4rem;
+  font-size: 1.15rem;
   color: var(--gold);
 }
 
 body.mode-tv .lobby-tv {
   display: grid;
-  grid-template-columns: 1.2fr 0.8fr;
-  gap: 4vw;
+  grid-template-rows: 1fr auto;
+  align-items: start;
+  gap: 2vh;
+}
+
+body.mode-tv .lobby-hud {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) auto;
+  gap: 3vw;
   align-items: center;
+  padding-right: 8.75rem;
+}
+
+body.mode-tv .lobby-qr {
+  display: grid;
+  justify-items: end;
 }
 
 body.mode-tv .qr {
-  width: min(32vh, 320px);
-  height: auto;
+  width: min(28vh, 260px);
+  height: min(28vh, 260px);
   background: #F4F1EA;
   border-radius: 12px;
 }
 
-body.mode-tv .people li { font-size: 1.6rem; }
-body.mode-tv .avatar { width: 3.4rem; height: 3.4rem; font-size: 1.1rem; }
-body.mode-tv .narration { font-size: 2.4rem; max-width: 46ch; }
+body.mode-tv .lobby-players {
+  background: var(--hud);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 0.8rem 1rem;
+}
+
+body.mode-tv .player-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.2rem;
+  max-height: 22vh;
+  overflow: hidden;
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+}
+
+body.mode-tv .player-strip li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.15rem;
+  min-width: 9rem;
+}
+
+body.mode-tv .player-strip .is-slot {
+  opacity: 0.4;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  padding: 0.25rem 0.6rem;
+}
+
+body.mode-tv .hud-line { margin: 0.35rem 0; color: var(--muted); }
+
+body.mode-tv .tv-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+body.mode-tv .tv-head h1 { margin: 0; }
+
+body.mode-tv .avatar { width: 2.6rem; height: 2.6rem; font-size: 0.95rem; }
+body.mode-tv .narration { font-size: clamp(1.4rem, 3.2vh, 2.1rem); max-width: 52ch; margin: 0; }
 body.mode-tv .tv-players {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 0.6rem 1.4rem;
-  margin-top: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.45rem 1rem;
+  margin: 0;
+  align-content: start;
+  overflow: hidden;
 }
-body.mode-tv .tv-players li { font-size: 1.5rem; }
-body.mode-tv .progress, body.mode-tv .deaths { font-size: 1.4rem; color: var(--gold); }
-body.mode-tv .cta, body.mode-tv .text-btn { font-size: 1.3rem; }
+body.mode-tv .tv-players li { font-size: 1.15rem; padding: 0.25rem 0; }
+body.mode-tv .progress, body.mode-tv .deaths { font-size: 1.15rem; color: var(--gold); margin: 0; }
+body.mode-tv .deaths { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; }
+body.mode-tv .cta, body.mode-tv .text-btn { font-size: 1.15rem; }
+body.mode-tv .return-btn { justify-self: start; min-height: 3rem; padding: 0.7rem 1.2rem; }
+
+.flash-banner {
+  position: fixed;
+  top: 8vh;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  background: var(--gold);
+  color: #1b1408;
+  font-family: var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 0.6rem 1.2rem;
+  border-radius: 12px;
+}

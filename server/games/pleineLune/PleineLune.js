@@ -11,7 +11,7 @@ const MANIFEST = {
   title: "Pleine Lune",
   tagline: "Jeu de déduction sociale et d'identités secrètes.",
   supportedDisplayModes: ["DUAL_SCREEN"],
-  players: { min: 5, max: 16, allowBots: true, minHumanPlayers: 3 },
+  players: { min: 5, max: 16, allowBots: true, minHumanPlayers: 1 },
   botDifficulties: ["NOVICE", "TACTICAL"],
   defaultSettings: {
     roles: {
@@ -86,7 +86,7 @@ export class PleineLune extends IGame {
       throw new PlatformError("INVALID_COMP", "Il faut au moins un Prédateur.");
     }
     if (sum > playerCount) {
-      throw new PlatformError("INVALID_COMP", "Il y a plus de rôles spéciaux que de joueurs.");
+      throw new PlatformError("INVALID_COMP");
     }
   }
 
@@ -172,7 +172,9 @@ export class PleineLune extends IGame {
 
   convertSeatToBot(playerId) {
     reconstructMemory(this, playerId);
+    if (this.phase === "ROLE_REVEAL") this.readyIds.add(playerId);
     this.rescheduleBots();
+    this.maybeAdvanceFromRoles();
   }
 
   restoreHuman(playerId) {
@@ -196,6 +198,12 @@ export class PleineLune extends IGame {
   enterPhase(name) {
     this.clearTimers();
     this.phase = name;
+    if (name === "ROLE_REVEAL") {
+      this.readyIds = new Set();
+      for (const player of this.players.values()) {
+        if (player.isBot) this.readyIds.add(player.id);
+      }
+    }
     if (name === "DAY_DEBATE") {
       this.readyIds = new Set();
       this.debateShortened = false;
@@ -215,6 +223,13 @@ export class PleineLune extends IGame {
     if (name === "VENGEUR_REVENGE") this.revengeShot = false;
     if (name === "DAWN_REVEAL") this.resolveDawn();
     if (name === "VOTE_RESULT") this.resolveVote();
+    if (name === "ROLE_REVEAL") {
+      this.phaseTotalSec = 0;
+      this.phaseEndsAt = 0;
+      this.scheduleBotActions();
+      this.push();
+      return;
+    }
     const seconds = name === "DAY_DEBATE" ? this.settings.dayDurationSec : PHASE_SEC[name];
     this.phaseTotalSec = seconds;
     this.phaseEndsAt = this.now() + seconds * 1000;
@@ -226,7 +241,6 @@ export class PleineLune extends IGame {
   onPhaseTimeout() {
     switch (this.phase) {
       case "ROLE_REVEAL":
-        this.enterPhase(nightSequence(this.settings, this.dayNumber)[0]);
         return;
       case "NIGHT_NOUEUR":
         if (!this.linkSubmitted) this.linkRandom();
@@ -330,6 +344,7 @@ export class PleineLune extends IGame {
     else if (actionType === "PACK_HOVER") this.actHover(player, payload);
     else if (actionType === "PACK_VOTE") this.actPack(player, payload);
     else if (actionType === "ALCHEMIST_ACTION") this.actAlchemist(player, payload);
+    else if (actionType === "ACK_ROLE") this.actAckRole(player);
     else if (actionType === "READY_TO_VOTE") this.actReady(player, payload);
     else if (actionType === "DAY_VOTE") this.actDayVote(player, payload);
     else if (actionType === "VENGEUR_SHOOT") this.actShoot(player, payload);
@@ -419,6 +434,7 @@ export class PleineLune extends IGame {
     const target = this.packTarget(payload.targetId);
     player.packHoverId = target.id;
     this.cbs.emitAllControllers();
+    this.scheduleBotActions();
   }
 
   actPack(player, payload) {
@@ -445,7 +461,10 @@ export class PleineLune extends IGame {
   resolvePack() {
     const votes = [];
     for (const player of this.living()) {
-      if (player.role === "PREDATEUR" && player.packVoteId) votes.push(player.packVoteId);
+      if (player.role === "PREDATEUR") {
+        const pick = player.packVoteId || player.packHoverId;
+        if (pick) votes.push(pick);
+      }
     }
     let victim = null;
     if (votes.length) victim = votes[Math.floor(this.rng() * votes.length)];
@@ -477,15 +496,31 @@ export class PleineLune extends IGame {
     }
   }
 
+  maybeAdvanceFromRoles() {
+    if (this.phase !== "ROLE_REVEAL") return;
+    const humans = [...this.players.values()].filter((player) => !player.isBot);
+    if (humans.length === 0 || humans.every((player) => this.readyIds.has(player.id))) {
+      this.enterPhase(nightSequence(this.settings, this.dayNumber)[0]);
+    }
+  }
+
+  actAckRole(player) {
+    if (this.phase !== "ROLE_REVEAL") throw new PlatformError("PHASE_MISMATCH");
+    this.readyIds.add(player.id);
+    this.push();
+    this.maybeAdvanceFromRoles();
+  }
+
   actReady(player, payload) {
-    if (this.phase !== "DAY_DEBATE" || !player.alive || player.isBot) {
+    if (this.phase !== "DAY_DEBATE" || !player.alive) {
       throw new PlatformError("PHASE_MISMATCH");
     }
     if (payload.ready === false) this.readyIds.delete(player.id);
     else this.readyIds.add(player.id);
     const humans = this.living().filter((candidate) => !candidate.isBot);
-    const readyCount = humans.filter((candidate) => this.readyIds.has(candidate.id)).length;
-    if (humans.length > 0 && readyCount > humans.length * 0.5 && !this.debateShortened) {
+    const voters = humans.length ? humans : this.living();
+    const readyCount = voters.filter((candidate) => this.readyIds.has(candidate.id)).length;
+    if (voters.length > 0 && readyCount > voters.length * 0.5 && !this.debateShortened) {
       this.debateShortened = true;
       this.phaseTotalSec = 3;
       this.phaseEndsAt = this.now() + 3000;
@@ -647,7 +682,7 @@ export class PleineLune extends IGame {
     if (this.phase === "NIGHT_ORACLE") return player.role === "ORACLE";
     if (this.phase === "NIGHT_PREDATEURS") return player.role === "PREDATEUR";
     if (this.phase === "NIGHT_ALCHIMISTE") return player.role === "ALCHIMISTE";
-    if (this.phase === "DAY_VOTE") return true;
+    if (this.phase === "DAY_VOTE" || this.phase === "DAY_DEBATE") return true;
     return false;
   }
 
@@ -658,6 +693,7 @@ export class PleineLune extends IGame {
     if (this.phase === "NIGHT_PREDATEURS") return Boolean(player.packVoteId);
     if (this.phase === "NIGHT_ALCHIMISTE") return this.alchemistDone.has(player.id);
     if (this.phase === "DAY_VOTE") return player.dayVoteId !== undefined;
+    if (this.phase === "DAY_DEBATE") return this.readyIds.has(player.id);
     return true;
   }
 
@@ -686,6 +722,11 @@ export class PleineLune extends IGame {
   }
 
   progress() {
+    if (this.phase === "ROLE_REVEAL") {
+      const humans = [...this.players.values()].filter((player) => !player.isBot);
+      const readyCount = humans.filter((player) => this.readyIds.has(player.id)).length;
+      return { kind: "AMBIENT", label: `${readyCount} / ${humans.length} ont lu leur rôle` };
+    }
     if (this.phase === "DAY_DEBATE") {
       const humans = this.living().filter((player) => !player.isBot);
       const readyCount = humans.filter((player) => this.readyIds.has(player.id)).length;
@@ -743,6 +784,7 @@ export class PleineLune extends IGame {
     if (this.phase === "NIGHT_ORACLE") return this.oracleDone.has(player.id);
     if (mode === "ACTION_PACK") return Boolean(player.packVoteId);
     if (mode === "ACTION_ALCHEMIST") return this.alchemistDone.has(player.id);
+    if (mode === "ROLE_CARD") return this.readyIds.has(player.id);
     if (mode === "DEBATE_WAIT") return this.readyIds.has(player.id);
     if (this.phase === "DAY_VOTE") return player.dayVoteId !== undefined;
     if (this.phase === "VENGEUR_REVENGE") return this.revengeShot;
@@ -753,7 +795,6 @@ export class PleineLune extends IGame {
     const player = this.players.get(playerId);
     if (!player) return null;
     const mode = this.uiMode(player);
-    const night = this.phase.startsWith("NIGHT_") || this.phase === "DAWN_REVEAL";
     const latestInspect = player.inspections.filter((item) => item.day === this.dayNumber).at(-1) || null;
     const actionData = {
       targets: this.privateTargets(player, mode),
@@ -762,7 +803,7 @@ export class PleineLune extends IGame {
       inspectionResult: null,
       hasSubmitted: this.hasSubmitted(player, mode),
       submitAction: this.submitAction(mode),
-      selectedId: player.packVoteId || null
+      selectedId: player.packHoverId || player.packVoteId || null
     };
     if (player.alive && player.role === "PREDATEUR" && mode === "ACTION_PACK") {
       actionData.packMates = this.living()
@@ -788,7 +829,7 @@ export class PleineLune extends IGame {
         }))
       };
     }
-    if (player.alive && player.role === "ORACLE" && night && latestInspect) {
+    if (player.alive && player.role === "ORACLE" && latestInspect) {
       actionData.inspectionResult = {
         targetId: latestInspect.targetId,
         targetName: latestInspect.targetName,

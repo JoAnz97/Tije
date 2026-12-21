@@ -2,12 +2,12 @@ import { AVATAR_IDS, avatarChip, esc } from "../lib/html.js";
 
 export function renderHome() {
   return `
-    <main class="home">
-      <p class="eyebrow">Salon</p>
+    <main class="home arcade">
+      <p class="eyebrow">Insert coin</p>
       <h1>Arcade TV</h1>
-      <p class="lead">Un écran pour tout le monde. Un téléphone pour vos secrets.</p>
+      <p class="lead">Un écran. Des manettes. Des secrets.</p>
       <div class="cta-col">
-        <button type="button" class="cta" data-action="host">Héberger sur la TV</button>
+        <button type="button" class="cta" data-action="host">Start — Héberger</button>
         <button type="button" class="cta cta-ghost" data-action="show-join">Rejoindre une salle</button>
         <button type="button" class="cta cta-ghost" data-action="solo">Jouer en solo</button>
       </div>

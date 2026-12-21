@@ -22,6 +22,7 @@ export class IGame {
     this.settings = settings;
     this.cbs = emitCallbacks;
     this.timers = new Set();
+    this.dead = false;
   }
 
   get clock() {
@@ -41,6 +42,7 @@ export class IGame {
     const entry = { kind, handle: null };
     const wrapped = () => {
       this.timers.delete(entry);
+      if (this.dead) return;
       fn();
     };
     entry.handle = this.clock.setTimeout(wrapped, ms);
@@ -62,6 +64,7 @@ export class IGame {
   }
 
   destroy() {
+    this.dead = true;
     this.clearTimers();
   }
 

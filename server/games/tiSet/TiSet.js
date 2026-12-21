@@ -63,12 +63,14 @@ export class TiSet extends IGame {
     this.nested = [];
     this.winnerId = null;
     this.phaseEndsAt = 0;
+    this.flash = null;
     this.deck = Array.isArray(this.cbs.deck) ? this.cbs.deck.slice() : [];
     this.discard = [];
   }
 
   start() {
     if (!this.deck.length) this.deck = shuffle(buildDeck(), () => this.rng());
+    this.dealerIndex = Math.floor(this.rng() * this.seats.length);
     this.beginRound();
   }
 
@@ -117,6 +119,7 @@ export class TiSet extends IGame {
     this.pendingAction = null;
     this.triple = null;
     this.nested = [];
+    this.flash = null;
     this.winnerId = null;
     for (const seat of this.seats) {
       this.discard.push(...seat.numbers, ...seat.mods, ...seat.actions);
@@ -127,7 +130,7 @@ export class TiSet extends IGame {
       seat.status = "ACTIVE";
     }
     const order = [];
-    for (let index = 0; index < this.seats.length; index += 1) {
+    for (let index = 1; index <= this.seats.length; index += 1) {
       order.push(this.seats[(this.dealerIndex + index) % this.seats.length].id);
     }
     this.dealQueue = order;
@@ -141,19 +144,21 @@ export class TiSet extends IGame {
       this.deck = shuffle(this.discard, () => this.rng());
       this.discard = [];
     }
-    return this.deck.pop() || null;
+    const card = this.deck.pop();
+    if (!card) return null;
+    return { id: card.id, kind: card.kind, value: card.value };
   }
 
   advance() {
     if (this.winnerId || this.waiting) return;
     if (this.checkCut()) return;
+    if (this.triple) {
+      this.continueTriple();
+      return;
+    }
     if (this.nested.length) {
       const next = this.nested.shift();
       this.askTarget(next.chooserId, next.actionType, next.card);
-      return;
-    }
-    if (this.triple) {
-      this.continueTriple();
       return;
     }
     if (this.flow === "DEAL") {
@@ -162,7 +167,7 @@ export class TiSet extends IGame {
         return;
       }
       this.flow = "PLAY";
-      this.turnIndex = 0;
+      this.turnIndex = 1;
       this.nextDecision();
       return;
     }
@@ -186,7 +191,17 @@ export class TiSet extends IGame {
       return;
     }
     this.source = source;
-    this.applyCard(seat, card);
+    const saved = this.applyCard(seat, card);
+    if (saved === "SURSIS_SAVE") {
+      this.flash = { type: "SURSIS", playerId: seat.id, name: seat.name };
+      this.waiting = "DECISION";
+      this.phase = "DECISION";
+      this.currentId = seat.id;
+      this.armTimer();
+      this.emitAll();
+      this.scheduleBotActions();
+      return;
+    }
     if (!this.waiting && !this.winnerId) this.advance();
   }
 
@@ -199,10 +214,10 @@ export class TiSet extends IGame {
           seat.actions = seat.actions.filter((item) => item.value !== "SURSIS");
           this.discard.push(card);
           if (kept) this.discard.push(kept);
-          return;
+          return "SURSIS_SAVE";
         }
+        seat.numbers.push({ ...card, out: true });
         seat.status = "BUST";
-        this.discard.push(card);
         return;
       }
       seat.numbers.push(card);
@@ -213,17 +228,29 @@ export class TiSet extends IGame {
       return;
     }
     if (card.value === "SURSIS") {
-      if (seat.sursis) {
-        this.askTarget(seat.id, "SURSIS", card);
+      if (!seat.sursis) {
+        seat.sursis = true;
+        seat.actions.push(card);
         return;
       }
-      seat.sursis = true;
-      seat.actions.push(card);
-      const extra = this.draw();
-      if (extra) this.applyCard(seat, extra);
+      this.askTarget(seat.id, "SURSIS", card);
       return;
     }
     this.askTarget(seat.id, card.value, card);
+  }
+
+  actionTargets(chooserId, actionType) {
+    const live = this.actives();
+    if (actionType === "SURSIS") {
+      return live.filter((seat) => seat.id !== chooserId && !seat.sursis);
+    }
+    return live;
+  }
+
+  takeActionCard(chooserId, card) {
+    const chooser = this.seat(chooserId);
+    if (!chooser || !card) return;
+    chooser.actions = chooser.actions.filter((item) => item.id !== card.id);
   }
 
   askTarget(chooserId, actionType, card) {
@@ -231,38 +258,49 @@ export class TiSet extends IGame {
     if (chooser && card && !chooser.actions.some((item) => item.id === card.id)) {
       chooser.actions.push(card);
     }
-    const live = this.actives();
+    const live = this.actionTargets(chooserId, actionType);
     if (!live.length) {
+      this.takeActionCard(chooserId, card);
       if (card) this.discard.push(card);
       return;
     }
+    this.emitAll();
     if (live.length === 1) {
-      this.resolveTarget(chooserId, actionType, live[0].id);
+      this.resolveTarget(chooserId, actionType, live[0].id, card);
       return;
     }
     this.waiting = "TARGET";
     this.phase = "ACTION_TARGET";
     this.currentId = chooserId;
-    this.pendingAction = { chooserId, actionType };
+    this.pendingAction = { chooserId, actionType, card };
     this.armTimer();
     this.emitAll();
     this.scheduleBotActions();
   }
 
-  resolveTarget(chooserId, actionType, targetId) {
+  resolveTarget(chooserId, actionType, targetId, card) {
     this.waiting = null;
+    const pendingCard = card || this.pendingAction?.card;
     this.pendingAction = null;
     this.clearKind("timer");
     this.clearKind("bot");
     const target = this.seat(targetId);
     if (!target || target.status !== "ACTIVE") throw new PlatformError("INVALID_TARGET");
+    this.takeActionCard(chooserId, pendingCard);
     if (actionType === "GEL") {
       target.status = "FROZEN";
+      if (pendingCard && !target.actions.some((item) => item.id === pendingCard.id)) {
+        target.actions.push(pendingCard);
+      }
     } else if (actionType === "TRIPLE") {
+      if (pendingCard) this.discard.push(pendingCard);
       this.triple = { targetId, left: 3, nested: [] };
     } else if (actionType === "SURSIS") {
       if (target.sursis) throw new PlatformError("INVALID_TARGET");
       target.sursis = true;
+      if (pendingCard && !target.actions.some((item) => item.id === pendingCard.id)) {
+        target.actions.push(pendingCard);
+      }
     }
     if (!this.waiting) this.advance();
   }
@@ -270,8 +308,15 @@ export class TiSet extends IGame {
   continueTriple() {
     const job = this.triple;
     const target = this.seat(job.targetId);
-    if (!target || job.left <= 0 || target.status === "BUST" || hasSeptaine(target)) {
-      this.nested = job.nested;
+    const stopped = !target || target.status === "BUST" || hasSeptaine(target);
+    if (stopped || job.left <= 0) {
+      if (stopped) {
+        for (const item of job.nested) {
+          if (item.card) this.discard.push(item.card);
+        }
+      } else {
+        this.nested = [...job.nested, ...this.nested];
+      }
       this.triple = null;
       this.advance();
       return;
@@ -285,10 +330,6 @@ export class TiSet extends IGame {
     }
     if (card.kind === "ACTION" && (card.value === "GEL" || card.value === "TRIPLE")) {
       job.nested.push({ chooserId: target.id, actionType: card.value, card });
-      if (target.status === "BUST" || hasSeptaine(target) || job.left <= 0) {
-        this.nested = job.nested;
-        this.triple = null;
-      }
       this.advance();
       return;
     }
@@ -328,12 +369,14 @@ export class TiSet extends IGame {
 
   onTimeout() {
     if (this.waiting === "DECISION") {
-      this.handleAction(this.currentId, "STAY", {});
+      const seat = this.seat(this.currentId);
+      this.handleAction(this.currentId, seat && this.hasCards(seat) ? "STAY" : "HIT", {});
       return;
     }
     if (this.waiting === "TARGET" && this.pendingAction) {
+      const options = this.actionTargets(this.pendingAction.chooserId, this.pendingAction.actionType);
       const self = this.seat(this.pendingAction.chooserId);
-      const pick = (self?.status === "ACTIVE" ? self : this.actives()[0]);
+      const pick = options.find((seat) => seat.id === self?.id) || options[0];
       if (pick) this.handleAction(this.pendingAction.chooserId, "PICK_TARGET", { targetId: pick.id });
     }
   }
@@ -344,6 +387,7 @@ export class TiSet extends IGame {
       if (this.waiting !== "DECISION" || this.currentId !== playerId) throw new PlatformError("PHASE_MISMATCH");
       const seat = this.seat(playerId);
       if (!seat || seat.status !== "ACTIVE") throw new PlatformError("PHASE_MISMATCH");
+      if (actionType === "STAY" && !this.hasCards(seat)) throw new PlatformError("PHASE_MISMATCH");
       this.waiting = null;
       this.clearKind("timer");
       this.clearKind("bot");
@@ -362,8 +406,10 @@ export class TiSet extends IGame {
       const targetId = payload?.targetId;
       const target = this.seat(targetId);
       if (!target || target.status !== "ACTIVE") throw new PlatformError("INVALID_TARGET");
-      if (this.pendingAction.actionType === "SURSIS" && target.sursis) throw new PlatformError("INVALID_TARGET");
-      this.resolveTarget(playerId, this.pendingAction.actionType, targetId);
+      if (this.pendingAction.actionType === "SURSIS" && (target.sursis || target.id === playerId)) {
+        throw new PlatformError("INVALID_TARGET");
+      }
+      this.resolveTarget(playerId, this.pendingAction.actionType, targetId, this.pendingAction.card);
       return;
     }
     throw new PlatformError("PHASE_MISMATCH");
@@ -375,9 +421,7 @@ export class TiSet extends IGame {
     this.triple = null;
     this.nested = [];
     for (const seat of this.seats) {
-      if (seat.status !== "BUST" && seat.status !== "FROZEN") {
-        seat.score += rowScore(seat);
-      }
+      if (seat.status !== "BUST") seat.score += rowScore(seat);
     }
     const goal = this.settings.targetScore || 200;
     const reached = this.seats.filter((seat) => seat.score >= goal);
@@ -430,7 +474,7 @@ export class TiSet extends IGame {
       pendingAction: this.pendingAction?.actionType || null,
       myNumbers: seat.numbers.length,
       bustRisk: remaining.length ? copies / remaining.length : 0,
-      targets: this.actives().map((item) => ({
+      targets: this.actionTargets(playerId, this.pendingAction?.actionType).map((item) => ({
         id: item.id,
         roundScore: rowScore(item)
       }))
@@ -459,6 +503,7 @@ export class TiSet extends IGame {
       deckLeft: this.deck.length,
       waiting: this.waiting,
       pendingAction: this.pendingAction,
+      flash: this.flash,
       winnerId: this.winnerId,
       winnerName: this.seat(this.winnerId)?.name || null,
       targetScore: this.settings.targetScore || 200,
@@ -471,7 +516,11 @@ export class TiSet extends IGame {
         status: seat.status,
         score: seat.score,
         roundScore: rowScore(seat),
-        numbers: seat.numbers.map((card) => ({ id: card.id, value: card.value })),
+        numbers: seat.numbers.map((card) => ({
+          id: card.id,
+          value: card.value,
+          out: seat.status === "BUST" && Boolean(card.out)
+        })),
         mods: seat.mods.map((card) => ({ id: card.id, value: card.value })),
         actions: seat.actions.map((card) => ({ id: card.id, value: card.value })),
         sursis: seat.sursis
@@ -487,13 +536,18 @@ export class TiSet extends IGame {
     const state = this.snapshot();
     state.me = playerId;
     state.uiMode = this.uiMode(playerId);
+    state.canStay = this.hasCards(this.seat(playerId) || { numbers: [], mods: [], actions: [] });
     if (state.uiMode === "PICK_TARGET") {
-      state.targets = this.actives().map((seat) => ({
+      state.targets = this.actionTargets(playerId, this.pendingAction?.actionType).map((seat) => ({
         id: seat.id,
         name: seat.name,
         avatar: seat.avatar
       }));
     }
     return state;
+  }
+
+  hasCards(seat) {
+    return Boolean(seat.numbers.length || seat.mods.length || seat.actions.length);
   }
 }

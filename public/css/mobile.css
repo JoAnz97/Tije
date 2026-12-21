@@ -13,6 +13,14 @@ body.mode-mobile.night .role-hold .hold-hint {
   color: #6B7280;
 }
 
+body.mode-mobile.night .role-hold {
+  background: #0a0a0a;
+}
+
+body.mode-mobile.night .role-hold.is-open {
+  background: #141414;
+}
+
 body.mode-mobile.night .cta {
   background: #181818;
   color: #e5e7eb;
@@ -22,3 +30,10 @@ body.mode-mobile.night .cta {
 body.mode-mobile .sheet { padding-top: 1rem; }
 body.mode-mobile .target, body.mode-mobile .cta { min-height: 3.4rem; }
 body.mode-mobile .play { gap: 0.9rem; }
+
+.host-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}

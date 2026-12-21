@@ -1,5 +1,6 @@
 import { log } from "./config.js";
 import { ERRORS, PlatformError } from "./errors.js";
+import { assertEventAllowed } from "./rateLimit.js";
 
 export function bindSocketHandlers(io, manager) {
   io.on("connection", (socket) => {
@@ -7,8 +8,9 @@ export function bindSocketHandlers(io, manager) {
     const actor = socket.data.actor;
 
     const wrap = (handler) => (payload) => {
-      const body = payload && typeof payload === "object" ? payload : {};
+      const body = payload && typeof payload === "object" && !Array.isArray(payload) ? payload : {};
       try {
+        assertEventAllowed(socket.id, Date.now());
         handler(body);
       } catch (error) {
         if (error instanceof PlatformError) {

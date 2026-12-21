@@ -42,7 +42,10 @@ export function renderController(platform, state, local) {
   const locked = data.hasSubmitted ? "disabled" : "";
   let body = "";
   if (mode === "ROLE_CARD") {
-    body = `<p class="lead">Retenez votre rôle. Personne d'autre ne doit le voir.</p>`;
+    body = data.hasSubmitted
+      ? `<p class="lead">En attente des autres joueurs.</p>`
+      : `<p class="lead">Lisez votre rôle. Personne d'autre ne doit le voir. Validez quand vous l'avez compris.</p>
+        <button type="button" class="cta" data-action="ack-role">J'ai compris</button>`;
   } else if (mode === "SLEEP") {
     body = `<p class="lead">Vous dormez.</p>`;
   } else if (mode === "DEAD_SPECTATOR") {
@@ -64,9 +67,10 @@ export function renderController(platform, state, local) {
       return `<li>${esc(mate.name)} ${esc(text)}</li>`;
     }).join("");
     body = `
-      <p class="lead">Désignez une proie avec la meute.</p>
+      <p class="lead">Choisissez une proie, puis verrouillez.</p>
       ${mates ? `<ul class="mates">${mates}</ul>` : ""}
       <div class="targets">${data.targets.map((target) => targetButton(target, "pack-vote", data.selectedId === target.id)).join("")}</div>
+      <button type="button" class="cta" data-action="pack-lock" ${data.selectedId ? "" : "disabled"}>Verrouiller</button>
     `;
   } else if (mode === "ACTION_ALCHEMIST") {
     const context = data.alchemistContext;
@@ -104,8 +108,15 @@ export function renderController(platform, state, local) {
         <button type="button" class="text-btn" data-action="convert" data-id="${esc(player.id)}">Remplacer ${esc(player.name)} par un bot</button>
       `).join("")}</section>`
     : "";
+  const hostNav = self?.isVip || platform?.displayMode === "SINGLE_SCREEN"
+    ? `<div class="host-nav">
+        <button type="button" class="text-btn" data-action="return-lobby">Retour</button>
+        <button type="button" class="text-btn" data-action="go-home">Accueil</button>
+      </div>`
+    : "";
   return `
     <main class="sheet play">
+      ${hostNav}
       ${timer(state)}
       <p class="narration">${esc(state.narrationText || "")}</p>
       ${inspect}

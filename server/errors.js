@@ -10,7 +10,7 @@ export const ERRORS = {
   INVALID_NAME: "Le pseudo doit contenir de 1 à 16 caractères.",
   INVALID_AVATAR: "Cet avatar n'est pas disponible.",
   INVALID_DIFFICULTY: "Cette difficulté n'existe pas.",
-  INVALID_COMP: "La composition des rôles est impossible.",
+  INVALID_COMP: "Trop de rôles spéciaux pour le nombre de joueurs. Les places restantes sont des Habitants.",
   NOT_ENOUGH_HUMANS: "Pas assez de joueurs humains.",
   NOT_ENOUGH_PLAYERS: "Le nombre de joueurs ne convient pas à ce jeu.",
   GAME_INCOMPATIBLE: "Ce jeu ne se joue pas sur cet écran.",
@@ -22,6 +22,7 @@ export const ERRORS = {
   LAST_HUMAN: "Le dernier humain ne peut pas être remplacé.",
   TARGET_NOT_DISCONNECTABLE: "Ce joueur est encore là, ou parti depuis moins de 30 secondes.",
   RATE_LIMITED: "Trop de tentatives. Réessayez dans une minute.",
+  ROOM_CAP: "Trop de salles ouvertes. Réessayez plus tard.",
   INTERNAL: "Erreur interne."
 };
 

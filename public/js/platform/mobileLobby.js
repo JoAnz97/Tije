@@ -20,10 +20,16 @@ export function renderMobileLobby(platform, playerId) {
   const games = (platform.catalog || []).filter((item) => item.compatible);
   const settings = platform.gameSettings || {};
   const roles = settings.roles || {};
-  const gameList = games.map((item) => `
-    <button type="button" class="cta" data-action="select-game" data-game="${esc(item.gameId)}">Choisir ${esc(item.title)}</button>
-    <p class="fine">${esc(item.tagline || "")} ${item.players.min} à ${item.players.max} joueurs, dont ${item.players.minHumanPlayers} humain${item.players.minHumanPlayers > 1 ? "s" : ""}.</p>
-  `).join("");
+  const gameList = `<div class="game-pick">${games.map((item) => `
+    <button type="button" class="game-card ${item.gameId === "PLEINE_LUNE" ? "is-lune" : "is-tiset"}" data-action="select-game" data-game="${esc(item.gameId)}">
+      <p class="eyebrow">${item.gameId === "PLEINE_LUNE" ? "Déduction" : "Cartes"}</p>
+      <h2>${esc(item.title)}</h2>
+      <p>${esc(item.tagline || "")}</p>
+      <small>${item.players.min} à ${item.players.max} joueurs, dont ${item.players.minHumanPlayers} humain${item.players.minHumanPlayers > 1 ? "s" : ""}.</small>
+    </button>
+  `).join("")}</div>`;
+  const specials = Object.keys(ROLE_LABEL).reduce((total, role) => total + Number(roles[role] || 0), 0);
+  const habitants = Math.max(0, platform.players.length - specials);
   const steppers = Object.keys(ROLE_LABEL).map((role) => `
     <div class="stepper">
       <span>${ROLE_LABEL[role]}</span>
@@ -47,7 +53,7 @@ export function renderMobileLobby(platform, playerId) {
       <p class="eyebrow">Salle ${esc(platform.roomCode)}</p>
       <h1>${esc(self?.name || "Joueur")}</h1>
       <ul class="people">${platform.players.map((player) => `
-        <li class="${player.connected || player.isBot ? "" : "is-away"}">
+        <li data-id="${esc(player.id)}" class="${player.connected || player.isBot ? "" : "is-away"}">
           ${avatarChip(player.avatar)}
           <span><strong>${esc(player.name)}</strong><small>${player.isVip ? "VIP" : player.isBot ? "bot" : ""}</small></span>
         </li>
@@ -58,6 +64,11 @@ export function renderMobileLobby(platform, playerId) {
         <section class="panel">
           <h2>Composition</h2>
           ${steppers}
+          <div class="stepper">
+            <span>Habitants</span>
+            <strong>${habitants}</strong>
+          </div>
+          <p class="fine">Les places restantes sont des Habitants (${platform.players.length} joueurs).</p>
           <div class="stepper">
             <span>Débat (secondes)</span>
             <button type="button" data-action="day-delta" data-delta="-30">−</button>

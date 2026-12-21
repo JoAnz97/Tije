@@ -20,8 +20,9 @@ export function checkWinCondition(players) {
     if (first.linkedId === second.id && second.linkedId === first.id) return "LIES";
   }
   const mixed = mixedIds(players);
-  const activePredators = alive.filter((player) => player.role === "PREDATEUR" && !mixed.has(player.id));
-  if (activePredators.length === 0 && alive.length >= 1) return "VILLAGE";
+  const predators = alive.filter((player) => player.role === "PREDATEUR");
+  const activePredators = predators.filter((player) => !mixed.has(player.id));
+  if (predators.length === 0 && alive.length >= 1) return "VILLAGE";
   if (activePredators.length >= alive.length - activePredators.length) return "PREDATEURS";
   return null;
 }

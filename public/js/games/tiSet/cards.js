@@ -5,9 +5,9 @@ export const NUMBER_WORD = [
 
 export function cardFace(card) {
   if (card.value === "DOUBLE") return { main: "×2", sub: "DOUBLE" };
-  if (card.value === "GEL") return { main: "GEL", sub: "hors jeu" };
+  if (card.value === "GEL") return { main: "STOP", sub: "GEL" };
   if (card.value === "TRIPLE") return { main: "3", sub: "TRIPLE" };
-  if (card.value === "SURSIS") return { main: "!", sub: "SURSIS" };
+  if (card.value === "SURSIS") return { main: "!", sub: "2e chance" };
   if (card.kind === "MOD" && typeof card.value === "number") {
     return { main: `+${card.value}`, sub: "BONUS" };
   }

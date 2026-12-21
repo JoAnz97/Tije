@@ -49,7 +49,9 @@ export function buildBotView(game, botId) {
     nightVictimId: me.role === "ALCHIMISTE" ? game.nightVictimId : null,
     humanPackVotes: [],
     humanPackHovers: [],
-    currentVotes: []
+    currentVotes: [],
+    myHoverId: me.packHoverId || null,
+    myVoteId: me.packVoteId || null
   };
 
   if (game.phase === "NIGHT_NOUEUR") {
@@ -147,7 +149,11 @@ function pickNovice(view, rng) {
     return { actionType: "ORACLE_INSPECT", payload: { targetId: target.id } };
   }
   if (view.phase === "NIGHT_PREDATEURS") {
-    return { actionType: "PACK_VOTE", payload: { targetId: target.id } };
+    if (view.myHoverId) return { actionType: "PACK_VOTE", payload: { targetId: view.myHoverId } };
+    return { actionType: "PACK_HOVER", payload: { targetId: target.id } };
+  }
+  if (view.phase === "DAY_DEBATE") {
+    return { actionType: "READY_TO_VOTE", payload: { ready: true } };
   }
   if (view.phase === "DAY_VOTE") {
     return { actionType: "DAY_VOTE", payload: { targetId: target.id } };
@@ -161,11 +167,13 @@ function pickNovice(view, rng) {
 function pickTactical(view, rng) {
   if (view.phase === "NIGHT_PREDATEURS") {
     const aligned = view.humanPackVotes[0] || view.humanPackHovers[0];
-    if (aligned && view.targets.some((target) => target.id === aligned)) {
-      return { actionType: "PACK_VOTE", payload: { targetId: aligned } };
+    const pick = (aligned && view.targets.some((target) => target.id === aligned))
+      ? aligned
+      : bestYesterday(view)?.id;
+    if (view.myHoverId) {
+      return { actionType: "PACK_VOTE", payload: { targetId: pick || view.myHoverId } };
     }
-    const accused = bestYesterday(view);
-    if (accused) return { actionType: "PACK_VOTE", payload: { targetId: accused.id } };
+    if (pick) return { actionType: "PACK_HOVER", payload: { targetId: pick } };
     return pickNovice(view, rng);
   }
   if (view.phase === "NIGHT_ORACLE") {
@@ -210,5 +218,6 @@ function pickTactical(view, rng) {
 export function pickAction(view, difficulty, rng) {
   const choice = difficulty === "TACTICAL" ? pickTactical(view, rng) : pickNovice(view, rng);
   if (!choice) return null;
-  return { ...choice, delayMs: delayMs(rng) };
+  const extra = view.phase === "NIGHT_PREDATEURS" && choice.actionType === "PACK_HOVER" ? 1200 : 0;
+  return { ...choice, delayMs: delayMs(rng) + extra };
 }

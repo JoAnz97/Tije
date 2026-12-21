@@ -22,16 +22,10 @@ export function syncRoleCard(dock, controller) {
   button = document.createElement("button");
   button.type = "button";
   button.className = "role-hold";
-  button.innerHTML = `<span class="hold-hint">Maintenir pour voir le rôle</span><span class="hold-name"></span><span class="hold-text"></span>`;
+  button.dataset.action = "toggle-role";
+  button.setAttribute("aria-expanded", "false");
+  button.innerHTML = `<span class="hold-hint hold-show">Toucher pour voir le rôle</span><span class="hold-name"></span><span class="hold-text"></span><span class="hold-hint hold-hide">Toucher pour masquer</span>`;
   button.querySelector(".hold-name").textContent = label;
   button.querySelector(".hold-text").textContent = controller.me.roleDescription;
-  const open = (value) => button.classList.toggle("is-open", value);
-  button.addEventListener("pointerdown", (event) => {
-    event.preventDefault();
-    button.setPointerCapture?.(event.pointerId);
-    open(true);
-  });
-  button.addEventListener("pointerup", () => open(false));
-  button.addEventListener("pointercancel", () => open(false));
   dock.replaceChildren(button);
 }
