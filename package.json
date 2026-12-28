@@ -8,7 +8,7 @@
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
-    "test": "node --test server/games/tiSet/tiSet.test.js server/games/pleineLune/win.test.js server/security.test.js"
+    "test": "node --test server/games/granBouk/granBouk.test.js server/games/tiSet/tiSet.test.js server/games/pleineLune/win.test.js server/security.test.js"
   },
   "dependencies": {
     "express": "^4.21.0",

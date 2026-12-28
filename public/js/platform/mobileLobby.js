@@ -21,7 +21,7 @@ export function renderMobileLobby(platform, playerId) {
   const settings = platform.gameSettings || {};
   const roles = settings.roles || {};
   const gameList = `<div class="game-pick">${games.map((item) => `
-    <button type="button" class="game-card ${item.gameId === "PLEINE_LUNE" ? "is-lune" : "is-tiset"}" data-action="select-game" data-game="${esc(item.gameId)}">
+    <button type="button" class="game-card ${item.gameId === "PLEINE_LUNE" ? "is-lune" : item.gameId === "GRAN_BOUK" ? "is-granbouk" : "is-tiset"}" data-action="select-game" data-game="${esc(item.gameId)}">
       <p class="eyebrow">${item.gameId === "PLEINE_LUNE" ? "Déduction" : "Cartes"}</p>
       <h2>${esc(item.title)}</h2>
       <p>${esc(item.tagline || "")}</p>
@@ -87,6 +87,17 @@ export function renderMobileLobby(platform, playerId) {
             <button type="button" data-action="score-delta" data-delta="-50">−</button>
             <strong>${settings.targetScore || 200}</strong>
             <button type="button" data-action="score-delta" data-delta="50">+</button>
+          </div>
+        </section>
+        ` : ""}
+        ${platform.activeGameId === "GRAN_BOUK" ? `
+        <section class="panel">
+          <h2>Objectif</h2>
+          <div class="stepper">
+            <span>Bâtiments à bâtir</span>
+            <button type="button" data-action="buildings-delta" data-delta="-1">−</button>
+            <strong>${settings.targetBuildings}</strong>
+            <button type="button" data-action="buildings-delta" data-delta="1">+</button>
           </div>
         </section>
         ` : ""}

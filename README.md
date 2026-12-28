@@ -2,12 +2,13 @@
 
 PWA de salon : **la télévision affiche le plateau**, **les téléphones servent de manettes**. Les secrets (rôles, main, choix) restent sur le téléphone ; ce que tout le monde doit voir passe sur la TV.
 
-Deux jeux sont implémentés :
+Trois jeux sont implémentés :
 
 | Jeu | Genre | Joueurs | Écrans |
 |---|---|---|---|
 | **Pleine Lune** | Déduction sociale (loup-garou) | 5 à 16, dont au moins 1 humain | TV + téléphones uniquement |
 | **Ti-Sèt** | Cartes « tirer ou rester » (Flip 7) | 3 à 8, dont au moins 1 humain | TV + téléphones, ou un seul écran |
+| **Gran Bouk** | Rôles secrets et construction | 3 à 7, dont au moins 1 humain | TV + téléphones uniquement |
 
 Un redémarrage du serveur **efface les salles en cours**.
 
@@ -58,7 +59,7 @@ PUBLIC_URL=https://votre-domaine.example npm start
 
 ### Deux modes d’écran
 
-- **Double écran (TV + téléphones)** — mode salon. La TV n’est pas un joueur. Chaque humain a son téléphone. **Pleine Lune** et **Ti-Sèt**.
+- **Double écran (TV + téléphones)** — mode salon. La TV n’est pas un joueur. Chaque humain a son téléphone. **Pleine Lune**, **Ti-Sèt** et **Gran Bouk**.
 - **Un seul écran** — le navigateur est à la fois plateau et manette du VIP. **Ti-Sèt seulement** (les rôles secrets de Pleine Lune n’ont pas de place).
 
 ### Rôles dans la salle
@@ -267,10 +268,60 @@ Un joueur **OUT** marque **0**. Un joueur **gelé** ou **resté** marque sa lign
 
 ---
 
+## Gran Bouk
+
+Jeu original : chacun prend un rôle en secret, puis rebâtit son quartier. Le plus de points gagne.
+
+### Partie
+
+- **3 à 7** joueurs, bots autorisés. Objectif réglable de 5 à 8 bâtiments (défaut 7).
+- 66 cartes : quatre familles (Port, Jardin, Marché, Fête) et 6 monuments (coût 6, 8 points).
+- Départ : 2 pièces et 3 cartes.
+
+### Manche
+
+1. **Choix des rôles** (30 s chacun), en secret. Certains rôles sont écartés, face visible ou cachée.
+2. **Appel** de 1 à 8. Un rôle absent et un rôle dans la brume sont annoncés de la même façon.
+3. **Tour** (60 s) : 2 pièces, ou 2 cartes piochées dont 1 gardée ; puis une construction, jamais deux fois le même nom. Le pouvoir s'utilise une fois, quand on veut.
+
+| N° | Rôle | Pouvoir |
+|---|---|---|
+| 1 | **Veilleuse de brume** | Nomme un rôle, qui perd son tour. |
+| 2 | **Flibustier** | Nomme un rôle et lui prend la moitié de ses pièces, arrondie au supérieur. |
+| 3 | **Troqueuse** | Défausse 1 à 3 cartes, en pioche autant plus une. |
+| 4 | **Doyenne** | 1 pièce par Fête ; choisit en premier à la manche suivante. |
+| 5 | **Passeur** | 1 pièce par Port ou Marché, 4 au maximum. |
+| 6 | **Cultivatrice** | 1 pièce par Jardin ; ses bâtiments sont protégés. |
+| 7 | **Bâtisseur** | Pioche 1 carte et peut bâtir une fois de plus. |
+| 8 | **Cyclone** | Rase un bâtiment adverse en payant son coût ; la victime reçoit 1 pièce. Un quartier complet est intouchable. |
+
+### Monuments
+
+Un exemplaire de chaque. L'effet dure tant que le monument est dans le quartier.
+
+| Monument | Effet |
+|---|---|
+| **Horloge des marées** | Tour perdu dans la brume : 3 pièces en fin de manche. |
+| **Pont des alizés** | Bâtir une famille absente du quartier coûte 1 de moins (minimum 1). |
+| **Arbre aux lanternes** | Fin de partie : +1 point par bâtiment de coût 1. |
+| **Fontaine du volcan** | Bâtiment rasé par le Cyclone, Fontaine comprise : 3 pièces au lieu d'une. |
+| **Observatoire des pluies** | 1 pièce à chaque appel du Cyclone, présent ou non. |
+| **Belvédère du lagon** | Fin de partie : +1 point par paire Port et Jardin. |
+
+Le bouton **Rôles** du téléphone ouvre l'aide-mémoire des rôles et des monuments à tout moment.
+
+### Fin et score
+
+La partie s'arrête à la fin de la manche où un quartier est complet, ou après 15 manches.
+
+Points des bâtiments, **+3** si les quatre familles sont présentes, **+2** pour le premier quartier complet, plus les points de monuments. Égalité : pièces restantes, puis plus petit numéro de rôle.
+
+---
+
 ## Tests
 
 ```bash
 npm test
 ```
 
-Couvre surtout le moteur Ti-Sèt (paquet, ordre du donneur, gel, sursis, triple, septaine).
+Couvre surtout les moteurs Ti-Sèt (paquet, ordre du donneur, gel, sursis, triple, septaine) et Gran Bouk (pouvoirs, refus, secrets, délais, 200 parties de bots).

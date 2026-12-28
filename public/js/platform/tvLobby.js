@@ -19,7 +19,9 @@ function hintHtml(platform) {
     : "";
   const score = platform.gameSettings?.targetScore
     ? `<p class="hud-line">Objectif ${esc(String(platform.gameSettings.targetScore))} pts</p>`
-    : "";
+    : platform.gameSettings?.targetBuildings
+      ? `<p class="hud-line">Objectif ${esc(String(platform.gameSettings.targetBuildings))} bâtiments</p>`
+      : "";
   if (platform.activeGameId) {
     return `${roles ? `<ul class="role-sum">${roles}</ul>` : ""}${score}<p class="hud-line">Le VIP règle la partie${solo ? "" : " sur son téléphone"}.</p>`;
   }
@@ -29,7 +31,7 @@ function hintHtml(platform) {
 }
 
 function stripHtml(platform) {
-  const max = platform.activeGameId === "TI_SET" ? 8 : 16;
+  const max = platform.catalog?.find((item) => item.gameId === platform.activeGameId)?.players.max || 16;
   const seats = [];
   for (let index = 0; index < Math.max(platform.players.length, Math.min(max, Math.max(4, platform.players.length))); index += 1) {
     const player = platform.players[index];

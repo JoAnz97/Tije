@@ -1,0 +1,147 @@
+body.theme-granbouk {
+  --gold: #f2b65a;
+  --line: rgba(120, 205, 205, 0.4);
+  --bg-2: #0f3440;
+  --sky: #08222c;
+}
+
+body.theme-granbouk.mode-tv,
+body.theme-granbouk.mode-mobile {
+  background: linear-gradient(180deg, #08222c, #0d3d48);
+}
+
+.game-card.is-granbouk {
+  background: linear-gradient(135deg, #0f3440 60%, #b4553f);
+}
+
+/* Cartes : couleur et symbole par famille */
+.gb-card {
+  --family: #8b7bb8;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  border: 0;
+  border-left: 0.4rem solid var(--family);
+  border-radius: 10px;
+  padding: 0.5rem 0.7rem;
+  background: #f6ecd9;
+  color: #1d2b30;
+  text-align: left;
+  list-style: none;
+}
+.gb-port { --family: #1f8fa8; }
+.gb-jardin { --family: #4c9152; }
+.gb-marche { --family: #d08a2c; }
+.gb-fete { --family: #d9604c; }
+.gb-card:disabled { opacity: 0.6; }
+.gb-card.is-selected { outline: 3px solid var(--gold); }
+.gb-name { min-width: 0; font-weight: 600; }
+.gb-name small { display: block; font-weight: 400; color: #4c5b60; }
+.gb-cost {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  background: var(--family, #b4553f);
+  color: #fff;
+}
+
+/* Téléphone */
+.gb-hand h2 { margin: 0.6rem 0 0; font-size: 1.2rem; }
+.gb-hand h3 { margin: 0.4rem 0 0; }
+.gb-hand .gb-card { min-height: 3.2rem; }
+.gb-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding: 0.6rem 0;
+  background: #0a2a34;
+}
+.gb-bar p { margin: 0; }
+.gb-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+.gb-role { display: flex; align-items: center; gap: 0.7rem; }
+.gb-role small, .gb-secret small { display: block; margin-top: 0.2rem; color: var(--ink); opacity: 0.8; }
+.gb-guide ol, .gb-guide ul, .gb-city { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.gb-guide li { display: flex; gap: 0.7rem; align-items: flex-start; }
+.gb-guide p { margin: 0; }
+.gb-guide em {
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 99px;
+  background: #b4553f;
+  font-size: 0.78rem;
+  font-style: normal;
+}
+
+/* TV */
+body.mode-tv .gb-table {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: 1.2vh;
+  padding: 3vh 3vw 2vh;
+}
+.gb-table .timer-wrap { width: 14vw; }
+.gb-help { margin: 0.4vh 0 0; font-size: 2.3vh; }
+.gb-strip {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 0.5vw;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 1.8vh;
+}
+.gb-strip li { padding: 0.6vh 0.5vw; border-radius: 8px; background: #14495a; }
+.gb-strip li.is-past { opacity: 0.55; }
+.gb-strip li.is-called { opacity: 1; background: #b4553f; }
+.gb-strip small { display: block; color: var(--gold); }
+.gb-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 1vh 0.8vw;
+  min-height: 0;
+}
+.gb-table[data-players="3"] .gb-board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.gb-district {
+  min-height: 0;
+  overflow: hidden;
+  padding: 0.8vh 0.7vw;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: #0f3440;
+}
+.gb-district.is-turn { border-color: var(--gold); }
+.gb-district header { display: flex; align-items: center; gap: 0.6vw; }
+.gb-district header div { flex: 1; min-width: 0; }
+.gb-district h2 { margin: 0; font-size: 2.1vh; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gb-district small, .gb-stock { font-size: 1.6vh; }
+.gb-district header strong { font-size: 2.1vh; color: var(--gold); white-space: nowrap; }
+.gb-stock { margin: 0.4vh 0; }
+.gb-district ul { display: grid; gap: 0.35vh; margin: 0; padding: 0; }
+.gb-table[data-players="5"] .gb-district ul,
+.gb-table[data-players="6"] .gb-district ul,
+.gb-table[data-players="7"] .gb-district ul { grid-template-columns: 1fr 1fr; gap: 0.35vh 0.3vw; }
+.gb-district .gb-card { padding: 0.3vh 0.4vw; gap: 0.4vw; border-radius: 6px; font-size: 1.6vh; line-height: 1.15; }
+.gb-district .gb-card small { font-size: 1.35vh; }
+.gb-district .gb-cost { width: 2.3vh; height: 2.3vh; }
+/* Deux colonnes : un nom par ligne, pour loger 8 bâtiments et plus. */
+.gb-table:is([data-players="5"], [data-players="6"], [data-players="7"]) .gb-district .gb-card { min-width: 0; }
+.gb-table:is([data-players="5"], [data-players="6"], [data-players="7"]) .gb-name,
+.gb-table:is([data-players="5"], [data-players="6"], [data-players="7"]) .gb-name small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gb-events { height: 5vh; font-size: 1.8vh; line-height: 2.5vh; color: var(--gold); }
+.gb-events p { margin: 0; line-height: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gb-scores { width: 100%; align-self: start; border-collapse: collapse; font-size: 2.8vh; }
+.gb-scores th, .gb-scores td { padding: 1vh 1vw; text-align: left; border-bottom: 1px solid var(--line); }
+.gb-scores .is-winner { color: var(--gold); }

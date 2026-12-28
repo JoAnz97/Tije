@@ -5,6 +5,7 @@ primary_region = "cdg"
 
 [env]
   PORT = "3000"
+  TRUST_PROXY = "1"
 
 [http_service]
   internal_port = 3000

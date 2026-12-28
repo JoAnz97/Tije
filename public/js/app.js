@@ -1,5 +1,6 @@
 import { renderGame } from "./games/pleineLune/pleineLuneUI.js";
 import { renderTiSet } from "./games/tiSet/tiSetUI.js";
+import { renderGranBouk } from "./games/granBouk/granBoukUI.js";
 import { syncRoleCard } from "./games/pleineLune/roleCard.js?v=toggle";
 import { drawQr } from "./lib/qr.js";
 import { renderHome, renderJoin, renderSolo } from "./platform/home.js";
@@ -54,6 +55,9 @@ const session = {
   roundScores: new Map(),
   playerStatus: new Map(),
   lastTiSetSnap: null,
+  gbPick: { open: false, cards: [] },
+  gbGuideOpen: false,
+  gbRoleOpen: false,
   selfId: null
 };
 
@@ -120,6 +124,7 @@ function isVip() {
 function paintGame(kind, state) {
   if (!state) return "";
   if (session.platform?.activeGameId === "TI_SET") return renderTiSet(kind, session.platform, state, session);
+  if (session.platform?.activeGameId === "GRAN_BOUK") return renderGranBouk(kind, session.platform, state, session);
   return renderGame(kind, session.platform, state, session);
 }
 
@@ -211,6 +216,7 @@ function render() {
     night ? "night" : "",
     gameId === "PLEINE_LUNE" ? "theme-lune" : "",
     gameId === "TI_SET" ? "theme-tiset" : "",
+    gameId === "GRAN_BOUK" ? "theme-granbouk" : "",
     session.myController?.uiMode === "ROLE_CARD" ? "show-role" : ""
   ].filter(Boolean).join(" ");
   syncChrome(screen);
@@ -285,6 +291,10 @@ on("game:controller_state", (state) => {
     session.heal = false;
     session.poisonId = null;
   }
+  if (session.myController?.phase !== state.phase || session.myController?.currentId !== state.currentId) {
+    session.gbPick = { open: false, cards: [] };
+  }
+  if (state.phase === "DRAFT" && !state.myRoleId) session.gbRoleOpen = false;
   session.myController = state;
   render();
 });
@@ -454,6 +464,42 @@ app.addEventListener("click", (event) => {
     gameAction("STAY", {});
   } else if (action === "tiset-target") {
     gameAction("PICK_TARGET", { targetId: button.dataset.id });
+  } else if (action === "buildings-delta") {
+    configure({ targetBuildings: Number(session.platform.gameSettings.targetBuildings) + Number(button.dataset.delta) });
+  } else if (action === "gb-guide") {
+    session.gbGuideOpen = !session.gbGuideOpen;
+    render();
+  } else if (action === "gb-role") {
+    session.gbRoleOpen = !session.gbRoleOpen;
+    render();
+  } else if (action === "gb-draft") {
+    gameAction("DRAFT_PICK", { roleId: button.dataset.id });
+  } else if (action === "gb-coins") {
+    gameAction("TAKE_COINS", {});
+  } else if (action === "gb-draw") {
+    gameAction("DRAW_CARDS", {});
+  } else if (action === "gb-keep") {
+    gameAction("KEEP_CARD", { cardId: button.dataset.id });
+  } else if (action === "gb-build") {
+    gameAction("BUILD", { cardId: button.dataset.id });
+  } else if (action === "gb-end") {
+    gameAction("END_TURN", {});
+  } else if (action === "gb-power-open") {
+    session.gbPick = { open: !session.gbPick.open, cards: [] };
+    render();
+  } else if (action === "gb-select") {
+    const id = button.dataset.id;
+    const cards = session.gbPick.cards;
+    session.gbPick.cards = cards.includes(id) ? cards.filter((item) => item !== id) : [...cards, id].slice(-3);
+    render();
+  } else if (action === "gb-power") {
+    gameAction("USE_POWER", {});
+  } else if (action === "gb-power-role") {
+    gameAction("USE_POWER", { roleId: button.dataset.id });
+  } else if (action === "gb-power-cards") {
+    gameAction("USE_POWER", { cardIds: session.gbPick.cards });
+  } else if (action === "gb-power-destroy") {
+    gameAction("USE_POWER", { playerId: button.dataset.player, cardId: button.dataset.id });
   } else if (action === "role-delta") {
     const roles = { ...session.platform.gameSettings.roles };
     const count = session.platform.players.length;

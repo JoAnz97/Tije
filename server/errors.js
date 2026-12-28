@@ -19,6 +19,8 @@ export const ERRORS = {
   PHASE_MISMATCH: "Cette action n'est pas possible maintenant.",
   INVALID_TARGET: "Cette cible n'est pas valide.",
   ALREADY_SUBMITTED: "Vous avez déjà joué pour cette phase.",
+  NOT_ENOUGH_COINS: "Vous n'avez pas assez de pièces.",
+  ALREADY_BUILT: "Ce bâtiment est déjà dans votre quartier.",
   LAST_HUMAN: "Le dernier humain ne peut pas être remplacé.",
   TARGET_NOT_DISCONNECTABLE: "Ce joueur est encore là, ou parti depuis moins de 30 secondes.",
   RATE_LIMITED: "Trop de tentatives. Réessayez dans une minute.",
